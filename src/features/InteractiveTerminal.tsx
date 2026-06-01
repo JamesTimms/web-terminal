@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useState, useRef, useEffect } from "react";
 import {
   skills,
   education,
@@ -10,6 +10,7 @@ import {
   default_commands,
   buildSkillCommand,
   ResponsiveOptions,
+  buildDebugCommand,
   buildSourceCommand,
   createShutdownCommand,
   buildEducationCommand,
@@ -22,9 +23,26 @@ import { useIsDesktop } from "~/hooks/useScreenSize";
 import useFocusMonitor from "~/hooks/useFocusMonitor";
 import { usePowerCycle } from "~/hooks/usePowerCycle";
 import { Monitor as ZoomMonitor, PopupMonitor, Desk } from "~/features/Monitor";
+import { BackgroundDebugOverlay } from "~/features/BackgroundDebugOverlay";
+
+const monitorDebugEnabled =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("m") === "debug";
 
 export const InteractiveTerminal = () => {
   const isDesktop = useIsDesktop();
+  const [debug, setDebug] = useState(monitorDebugEnabled);
+  const debugRef = useRef(debug);
+  debugRef.current = debug;
+
+  const [, setResizeTick] = useState(0);
+  useEffect(() => {
+    // width/height below are derived from window dimensions during render, so we
+    // force a re-render on resize to keep them (and the debug overlay) in sync.
+    const onResize = () => setResizeTick((tick) => tick + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const imageSize = useMemo(() => {
     let width = 2400;
@@ -88,6 +106,7 @@ export const InteractiveTerminal = () => {
       buildAchievementsCommand(achievements, responsiveOptions),
       buildSourceCommand(),
       createShutdownCommand(onMonitorOff),
+      buildDebugCommand(() => debugRef.current, setDebug),
     ],
     [responsiveOptions, onMonitorOff],
   );
@@ -125,32 +144,45 @@ export const InteractiveTerminal = () => {
   }
 
   return (
-    <Desk
-      currentZoom={currentZoom}
-      originPercentage={originPercentage}
-      imageSize={imageSize}
-      offsetFrom={offsetFrom}
-    >
-      <Monitor
-        monitorBoundingBox={monitorBoundingBox}
-        terminalBoundingBox={terminalBoundingBox}
-        isPowered={isOn || isTurningOn}
-        onPowerClick={isOn ? onMonitorOff : onMonitorOn}
+    <>
+      <Desk
+        currentZoom={currentZoom}
+        originPercentage={originPercentage}
+        imageSize={imageSize}
+        offsetFrom={offsetFrom}
       >
-        <Screen
-          powerState={powerState}
-          terminalOptions={terminalOptions}
-          commands={commands}
-          realResolution={{
-            width,
-            height,
-          }}
-          desiredResolution={{
-            width: isDesktop || isTurningOn ? 960 : width,
-            height: isDesktop || isTurningOn ? 720 : height,
-          }}
+        <Monitor
+          monitorBoundingBox={monitorBoundingBox}
+          terminalBoundingBox={terminalBoundingBox}
+          isPowered={isOn || isTurningOn}
+          onPowerClick={isOn ? onMonitorOff : onMonitorOn}
+        >
+          <Screen
+            powerState={powerState}
+            terminalOptions={terminalOptions}
+            commands={commands}
+            debug={debug}
+            realResolution={{
+              width,
+              height,
+            }}
+            desiredResolution={{
+              width: isDesktop || isTurningOn ? 960 : width,
+              height: isDesktop || isTurningOn ? 720 : height,
+            }}
+          />
+        </Monitor>
+      </Desk>
+      {monitorDebugEnabled && (
+        <BackgroundDebugOverlay
+          currentZoom={currentZoom}
+          originPercentage={originPercentage}
+          offsetFrom={offsetFrom}
+          imageSize={imageSize}
+          monitorBoundingBox={monitorBoundingBox}
+          terminalBoundingBox={terminalBoundingBox}
         />
-      </Monitor>
-    </Desk>
+      )}
+    </>
   );
 };
