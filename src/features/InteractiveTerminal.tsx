@@ -1,6 +1,7 @@
-import { useMemo, useCallback } from "react";
+import { useMemo, useCallback, useState } from "react";
 import {
   skills,
+  education,
   achievements,
   certifications,
   workExperience,
@@ -11,6 +12,7 @@ import {
   ResponsiveOptions,
   buildSourceCommand,
   createShutdownCommand,
+  buildEducationCommand,
   buildAchievementsCommand,
   buildCertificationsCommand,
   buildWorkExperienceCommand,
@@ -81,6 +83,7 @@ export const InteractiveTerminal = () => {
       ...default_commands(responsiveOptions),
       buildSkillCommand(skills, responsiveOptions),
       buildWorkExperienceCommand(workExperience, responsiveOptions),
+      buildEducationCommand(education, responsiveOptions),
       buildCertificationsCommand(certifications, responsiveOptions),
       buildAchievementsCommand(achievements, responsiveOptions),
       buildSourceCommand(),
