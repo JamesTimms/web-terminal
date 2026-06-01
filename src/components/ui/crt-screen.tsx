@@ -17,6 +17,7 @@ export interface CrtScreenProps extends HTMLAttributes<HTMLDivElement> {
     height: number;
   };
   powerState: CrtPowerState;
+  debug?: boolean;
 }
 
 export interface CrtScreenInterface {
@@ -186,6 +187,7 @@ const CrtScreen = ({
   bloomType = "subtle",
   screenSize,
   powerState,
+  debug = false,
   ...props
 }: CrtScreenProps) => {
   const getFilterString = () => {
@@ -238,18 +240,22 @@ const CrtScreen = ({
             className,
           )}
           style={{
-            filter: getFilterString(),
+            filter: debug ? "none" : getFilterString(),
             ...additionalStyle,
           }}
           {...props}
         >
           {children}
-          <div className="crt-glow" />
-          <div className="crt-rgb" />
-          <div className="crt-vignette" />
-          <div className="crt-scanlines" />
-          <div className="crt-curvature" />
-          <div className="crt-flicker" />
+          {!debug && (
+            <>
+              <div className="crt-glow" />
+              <div className="crt-rgb" />
+              <div className="crt-vignette" />
+              <div className="crt-scanlines" />
+              <div className="crt-curvature" />
+              <div className="crt-flicker" />
+            </>
+          )}
         </div>
       </div>
     </>

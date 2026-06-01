@@ -254,6 +254,25 @@ export const buildAsciiCommand = (): Command => {
   return withHelpOption(command);
 };
 
+export const buildDebugCommand = (
+  isEnabled: () => boolean,
+  setEnabled: (enabled: boolean) => void,
+): Command => {
+  const command: Command = {
+    name: "debug",
+    description: "Toggle debug mode for the terminal",
+    hidden: true,
+    execute: (_args, terminal) => {
+      const next = !isEnabled();
+      setEnabled(next);
+      terminal.writeLine(next ? "Debug mode enabled" : "Debug mode disabled");
+      terminal.writeLine("");
+    },
+  };
+
+  return command;
+};
+
 export const default_commands = (options: ResponsiveOptions): Command[] => [
   bootScreenCommand,
   withHelpOption(welcomeCommand),

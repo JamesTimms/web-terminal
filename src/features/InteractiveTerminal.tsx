@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useState, useRef, useEffect } from "react";
 import {
   skills,
   education,
@@ -10,6 +10,7 @@ import {
   default_commands,
   buildSkillCommand,
   ResponsiveOptions,
+  buildDebugCommand,
   buildSourceCommand,
   createShutdownCommand,
   buildEducationCommand,
@@ -25,6 +26,18 @@ import { Monitor as ZoomMonitor, PopupMonitor, Desk } from "~/features/Monitor";
 
 export const InteractiveTerminal = () => {
   const isDesktop = useIsDesktop();
+  const [debug, setDebug] = useState(false);
+  const debugRef = useRef(debug);
+  debugRef.current = debug;
+
+  const [, setResizeTick] = useState(0);
+  useEffect(() => {
+    // width/height below are derived from window dimensions during render, so we
+    // force a re-render on resize to keep them (and the debug overlay) in sync.
+    const onResize = () => setResizeTick((tick) => tick + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const imageSize = useMemo(() => {
     let width = 2400;
@@ -88,6 +101,7 @@ export const InteractiveTerminal = () => {
       buildAchievementsCommand(achievements, responsiveOptions),
       buildSourceCommand(),
       createShutdownCommand(onMonitorOff),
+      buildDebugCommand(() => debugRef.current, setDebug),
     ],
     [responsiveOptions, onMonitorOff],
   );
@@ -141,6 +155,7 @@ export const InteractiveTerminal = () => {
           powerState={powerState}
           terminalOptions={terminalOptions}
           commands={commands}
+          debug={debug}
           realResolution={{
             width,
             height,
