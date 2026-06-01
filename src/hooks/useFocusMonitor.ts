@@ -14,6 +14,33 @@ export interface UseBackgroundSizeOptions {
   smoothOptions?: Partial<Omit<SmoothInterpolationOptions, "initialValue">>;
 }
 
+const DEFAULT_MIN_ZOOM = 1;
+const DEFAULT_MAX_ZOOM = 1.75;
+function getCoverZoom(
+  imageSize: { width: number; height: number },
+  minZoom = DEFAULT_MIN_ZOOM,
+  maxZoom = DEFAULT_MAX_ZOOM,
+) {
+  // Calculate the zoom required to centre the monitor where we want it.
+  // This can be centre of the viewport or set position.
+
+  if (typeof window === "undefined") return minZoom;
+
+  const screenWidth = window.innerWidth;
+  const screenHeight = window.innerHeight;
+
+  const screenAspect = screenWidth / screenHeight;
+  const baseAspect = imageSize.width / imageSize.height;
+
+  const widthRatio = screenWidth / imageSize.width;
+  const heightRatio = screenHeight / imageSize.height;
+
+  const isPortrait = screenAspect < baseAspect;
+  const coverRatio = isPortrait ? heightRatio : widthRatio;
+
+  return Math.min(Math.max(coverRatio, minZoom), maxZoom);
+}
+
 export function useCenterOnMonitor(options: {
   isDesktop: boolean;
   imageSize: { width: number; height: number };
@@ -129,6 +156,28 @@ export function useCenterOnMonitor(options: {
       };
     }
 
+    // The Desk scales by the cover zoom about `boundingBoxCenterPercentage`,
+    // which sits above the monitor's centre. On wider displays that pushes the
+    // monitor's top edge off the top of the viewport. The monitor looks best in
+    // the top third, so we only re-anchor the monitor's centre to the viewport
+    // centre if the top edge is off the top of the viewport.
+    const restingZoom = getCoverZoom(imageSize);
+    const originYScreen = (centerY / 100) * currentHeight;
+    const monitorTopScreen =
+      originYScreen + (monitorBoundingBox.top - originYScreen) * restingZoom;
+
+    if (monitorTopScreen < 0) {
+      const monitorHeightScreen = monitorBoundingBox.height * restingZoom;
+      const monitorCenterScreen = monitorTopScreen + monitorHeightScreen / 2;
+      // Move the background + boxes down so the monitor centre aligns with the 
+      // viewport centre. Shift is in pre-zoom box space so divide by the zoom.
+      const shiftBox = (currentHeight / 2 - monitorCenterScreen) / restingZoom;
+
+      monitorBoundingBox.top += shiftBox;
+      terminalBoundingBox.top += shiftBox;
+      offsetFrom.top += shiftBox;
+    }
+
     return [
       monitorBoundingBox,
       terminalBoundingBox,
@@ -177,21 +226,7 @@ export function useFocusMonitor(options: UseBackgroundSizeOptions) {
   const calculateZoom = useCallback(() => {
     if (typeof window === "undefined") return;
 
-    const screenWidth = window.innerWidth;
-    const screenHeight = window.innerHeight;
-
-    const screenAspect = screenWidth / screenHeight;
-    const baseAspect = imageSize.width / imageSize.height;
-
-    let widthRatio = screenWidth / imageSize.width;
-    let heightRatio = screenHeight / imageSize.height;
-
-    // If screen is portrait, use height ratio
-    // If screen is landscape, use width ratio
-    const coverRatio = screenAspect < baseAspect ? heightRatio : widthRatio;
-
-    // Ensure the monitor fits within the viewport
-    const optimalInitialZoom = Math.min(Math.max(coverRatio, minZoom), maxZoom);
+    const optimalInitialZoom = getCoverZoom(imageSize, minZoom, maxZoom);
 
     // Check if the zoom value has changed significantly (requiring a reset)
     if (Math.abs(prevInitialZoomRef.current - optimalInitialZoom) > 0.01) {
