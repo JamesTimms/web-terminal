@@ -23,10 +23,15 @@ import { useIsDesktop } from "~/hooks/useScreenSize";
 import useFocusMonitor from "~/hooks/useFocusMonitor";
 import { usePowerCycle } from "~/hooks/usePowerCycle";
 import { Monitor as ZoomMonitor, PopupMonitor, Desk } from "~/features/Monitor";
+import { BackgroundDebugOverlay } from "~/features/BackgroundDebugOverlay";
+
+const monitorDebugEnabled =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("m") === "debug";
 
 export const InteractiveTerminal = () => {
   const isDesktop = useIsDesktop();
-  const [debug, setDebug] = useState(false);
+  const [debug, setDebug] = useState(monitorDebugEnabled);
   const debugRef = useRef(debug);
   debugRef.current = debug;
 
@@ -139,33 +144,45 @@ export const InteractiveTerminal = () => {
   }
 
   return (
-    <Desk
-      currentZoom={currentZoom}
-      originPercentage={originPercentage}
-      imageSize={imageSize}
-      offsetFrom={offsetFrom}
-    >
-      <Monitor
-        monitorBoundingBox={monitorBoundingBox}
-        terminalBoundingBox={terminalBoundingBox}
-        isPowered={isOn || isTurningOn}
-        onPowerClick={isOn ? onMonitorOff : onMonitorOn}
+    <>
+      <Desk
+        currentZoom={currentZoom}
+        originPercentage={originPercentage}
+        imageSize={imageSize}
+        offsetFrom={offsetFrom}
       >
-        <Screen
-          powerState={powerState}
-          terminalOptions={terminalOptions}
-          commands={commands}
-          debug={debug}
-          realResolution={{
-            width,
-            height,
-          }}
-          desiredResolution={{
-            width: isDesktop || isTurningOn ? 960 : width,
-            height: isDesktop || isTurningOn ? 720 : height,
-          }}
+        <Monitor
+          monitorBoundingBox={monitorBoundingBox}
+          terminalBoundingBox={terminalBoundingBox}
+          isPowered={isOn || isTurningOn}
+          onPowerClick={isOn ? onMonitorOff : onMonitorOn}
+        >
+          <Screen
+            powerState={powerState}
+            terminalOptions={terminalOptions}
+            commands={commands}
+            debug={debug}
+            realResolution={{
+              width,
+              height,
+            }}
+            desiredResolution={{
+              width: isDesktop || isTurningOn ? 960 : width,
+              height: isDesktop || isTurningOn ? 720 : height,
+            }}
+          />
+        </Monitor>
+      </Desk>
+      {monitorDebugEnabled && (
+        <BackgroundDebugOverlay
+          currentZoom={currentZoom}
+          originPercentage={originPercentage}
+          offsetFrom={offsetFrom}
+          imageSize={imageSize}
+          monitorBoundingBox={monitorBoundingBox}
+          terminalBoundingBox={terminalBoundingBox}
         />
-      </Monitor>
-    </Desk>
+      )}
+    </>
   );
 };
