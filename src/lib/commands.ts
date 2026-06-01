@@ -10,9 +10,9 @@ export interface AboutInfo {
   paragraphs: string[];
 }
 
-export interface Skill {
-  name: string;
-  level: number;
+export interface SkillGroup {
+  category: string;
+  skills: string[];
 }
 
 export interface WorkExperience {
@@ -21,6 +21,12 @@ export interface WorkExperience {
   period: string;
   location: string;
   description: string[];
+}
+
+export interface Education {
+  degree: string;
+  institution: string;
+  period: string;
 }
 
 export interface Certification {
@@ -376,6 +382,36 @@ export const buildCertificationsCommand = (
   return withHelpOption(command);
 };
 
+export const buildEducationCommand = (
+  education: Education[],
+  options: ResponsiveOptions,
+): Command => {
+  const command: Command = {
+    name: "education",
+    description: "Display my education history",
+    aliases: ["edu"],
+    execute: (_args, terminal) => {
+      terminal.writeLine("\x1b[1;36m🎓 EDUCATION\x1b[0m");
+
+      const separator = options.isMobile
+        ? "\x1b[90m─────────────────────\x1b[0m"
+        : "\x1b[90m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\x1b[0m";
+
+      terminal.writeLine(separator);
+      terminal.writeLine("");
+
+      for (const edu of education) {
+        terminal.writeLine(`\x1b[1;33m${edu.degree}\x1b[0m`);
+        terminal.writeLine(`\x1b[1m${edu.institution}\x1b[0m`);
+        terminal.writeLine(`\x1b[90m${edu.period}\x1b[0m`);
+        terminal.writeLine("");
+      }
+    },
+  };
+
+  return withHelpOption(command);
+};
+
 export const buildWorkExperienceCommand = (
   experiences: WorkExperience[],
   options: ResponsiveOptions,
@@ -487,91 +523,70 @@ export const buildWorkExperienceCommand = (
 };
 
 export const buildSkillCommand = (
-  skills: (Skill | "break")[],
+  skills: SkillGroup[],
   options: ResponsiveOptions,
 ): Command => {
   const command: Command = {
     name: "skills",
-    description: "Display my skills with visual ratings",
+    description: "Display my skills grouped by proficiency",
     options: [
       {
         name: "--category",
         alias: "-c",
-        description: "Filter skills by category name",
-      },
-      {
-        name: "--sort",
-        alias: "-s",
-        description: "Sort skills by level or name (e.g. --sort=level)",
+        description: "Filter skills by group name (e.g. --category=core)",
       },
     ],
-    examples: ["skills", "skills --category=python", "skills --sort=level"],
-    execute: (_args, terminal) => {
-      const levels = [
-        { name: "Beginner", symbol: "⭐" },
-        { name: "Elementary", symbol: "⭐ ⭐" },
-        { name: "Intermediate", symbol: "⭐ ⭐ ⭐" },
-        { name: "Advanced", symbol: "⭐ ⭐ ⭐ ⭐" },
-        { name: "Expert", symbol: "⭐ ⭐ ⭐ ⭐ ⭐" },
-      ];
+    examples: ["skills", "skills --category=core"],
+    execute: (args, terminal) => {
+      const categoryArg = args.find(
+        (arg) => arg.startsWith("--category=") || arg.startsWith("-c="),
+      );
+      const categoryFilter = categoryArg
+        ? categoryArg.split("=")[1].toLowerCase()
+        : null;
 
-      if (options.isMobile) {
-        terminal.writeLine("\x1b[1;36m💡 SKILLS\x1b[0m");
-        terminal.writeLine("\x1b[90m─────────────────────\x1b[0m");
+      const groups = categoryFilter
+        ? skills.filter((group) =>
+            group.category.toLowerCase().includes(categoryFilter),
+          )
+        : skills;
+
+      terminal.writeLine("\x1b[1;36m💡 SKILLS\x1b[0m");
+
+      const separator = options.isMobile
+        ? "\x1b[90m─────────────────────\x1b[0m"
+        : "\x1b[90m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\x1b[0m";
+
+      terminal.writeLine(separator);
+      terminal.writeLine("");
+
+      if (groups.length === 0) {
+        terminal.writeLine("\x1b[1;31mNo matching skills found.\x1b[0m");
         terminal.writeLine("");
-
-        for (const skill of skills) {
-          if (skill === "break") {
-            terminal.writeLine("");
-            continue;
-          }
-
-          terminal.writeLine(`\x1b[1m${skill.name}\x1b[0m`);
-          terminal.writeLine(`${levels[skill.level].symbol}`);
-          terminal.writeLine("");
-        }
         return;
       }
 
-      const longestName = skills.reduce(
-        (max, skill) =>
-          skill === "break" ? max : Math.max(max, skill.name.length),
-        0,
-      );
-      const totalWidth = longestName + 26;
-      const border = "*".repeat(totalWidth);
-      const sideBorder = "|";
-      const emptyLine = `${sideBorder}${" ".repeat(totalWidth - 2)}${sideBorder}`;
+      const maxWidth = options.isMobile ? 54 : 74;
 
-      terminal.writeLine(border);
-      terminal.writeLine(
-        `${sideBorder}${" ".repeat(Math.floor((totalWidth - 12) / 2))}MY SKILLS${" ".repeat(Math.ceil((totalWidth - 12) / 2) + 1)}${sideBorder}`,
-      );
-      terminal.writeLine(border);
-      terminal.writeLine(emptyLine);
+      for (const group of groups) {
+        terminal.writeLine(`\x1b[1;33m${group.category}\x1b[0m`);
 
-      for (const skill of skills) {
-        if (skill === "break") {
-          terminal.writeLine(emptyLine);
-          continue;
+        let line = "";
+        for (const skill of group.skills) {
+          const candidate = line ? `${line} • ${skill}` : skill;
+          if (line && candidate.length > maxWidth) {
+            terminal.writeLine(`  ${line}`);
+            line = skill;
+          } else {
+            line = candidate;
+          }
+        }
+        if (line) {
+          terminal.writeLine(`  ${line}`);
         }
 
-        const leftSpace = " ".repeat(3);
-        const padding = " ".repeat(longestName - skill.name.length + 5);
-        const levelSymbol = levels[skill.level].symbol;
-        const rightSpace = Math.max(
-          0,
-          totalWidth - longestName - levelSymbol.length - 11,
-        );
-
-        terminal.writeLine(
-          `${sideBorder}${leftSpace}${skill.name}${padding}${levelSymbol} ${" ".repeat(rightSpace)}${sideBorder}`,
-        );
+        terminal.writeLine("");
       }
-
-      terminal.writeLine(emptyLine);
-      terminal.writeLine(border);
-      terminal.writeLine("");
     },
   };
 
